@@ -404,6 +404,7 @@ foreach ($foundReports as $found) {
             "ReportID" => $found["ReportID"],
             "ItemName" => $found["ItemName"],
             "CategoryName" => $found["CategoryName"],
+            "LostItemName" => $bestLostReport["ItemName"],
             "Location" => $found["Location"],
             "DateOccured" => $found["DateOccurred"],
             "ImageLink" => $found["ImageLink"],
@@ -433,6 +434,57 @@ usort($matches, function ($a, $b) {
 // ==================================================
 // 10. CLOSE DATABASE CONNECTIONS
 // ==================================================
+
+//Helps to push notifications
+require_once __DIR__ . "/create-notification.php";
+
+foreach ($matches as $match) {
+
+    $notificationMessage =
+        "A potential match has been found for your lost item: " .
+        $match["LostItemName"] .
+        ". The found item is: " .
+        $match["ItemName"] .
+        ". Please check your Matches page.";
+
+    // Check whether this notification already exists
+    $checkSQL = "
+        SELECT NotificationID
+        FROM notification
+        WHERE UserID = ?
+          AND ReportID = ?
+          AND NotificationMessage = ?
+        LIMIT 1
+    ";
+
+     $checkStmt = $conn->prepare($checkSQL);
+
+      $checkStmt->bind_param(
+        "iis",
+        $userID,
+        $match["ReportID"],
+        $notificationMessage
+    );
+
+    $checkStmt->execute();
+
+    $existingNotification = $checkStmt->get_result();
+
+     // Only create a notification if it does not already exist
+    if ($existingNotification->num_rows === 0) {
+
+        createNotification(
+            $conn,
+            $userID,
+            $match["ReportID"],
+            $notificationMessage
+        );
+    }
+
+    $checkStmt->close();
+}
+
+
 
 // Close the lost reports statement.
 $lostStmt->close();

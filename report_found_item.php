@@ -270,7 +270,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $reportType,
             $location,
             $dateFound,
-            $timeOccured,
+            $timeOccurred,
             $status,
             $notes
         );
