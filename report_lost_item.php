@@ -15,6 +15,9 @@ $conn = new mysqli(
 // Use UTF-8 for text stored in the database.
 $conn->set_charset("utf8mb4");
 
+// Load the notification helper function.
+require_once __DIR__ . "/create-notification.php";
+
 // Get the ID of the user who logged in.
 // IMPORTANT: This session key must match your login PHP code.
 $userId = $_SESSION["user_id"] ?? null;
@@ -298,6 +301,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             $reportStmt->execute();
                             $reportStmt->close();
 
+                            $reportStmt->execute();
+
+                            // Get the ID of the newly created lost-item report.
+                            $reportID = $conn->insert_id;
+
+                            $reportStmt->close();
+
                             // STEP 3: Save the image path if an image was uploaded.
                             if ($imagePath !== null) {
                                 $imageStmt = $conn->prepare(
@@ -315,6 +325,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                 $imageStmt->execute();
                                 $imageStmt->close();
                             }
+
+                                    // STEP 4: Create a notification for the report owner.
+                                    $notificationMessage =
+                                        "Your Lost Item report has been successfully submitted! " .
+                                        "You can view your report in My Reports.";
+
+                                    if (!createNotification(
+                                        $conn,
+                                        $userId,
+                                        $reportID,
+                                        $notificationMessage
+                                    )) {
+                                        throw new Exception("Unable to create notification.");
+                                    }
 
                             // Save all database changes together.
                             $conn->commit();
