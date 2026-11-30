@@ -38,6 +38,9 @@ if ($conn->connect_error) {
 
 $conn->set_charset("utf8mb4");
 
+//Connect notifications to push notifications
+require_once __DIR__ . "/create-notification.php";
+
 // Retrieve category information
 $sql = "SELECT CategoryID, CategoryName
         FROM category
@@ -60,6 +63,24 @@ $userResult = $stmt->get_result();
 $user = $userResult->fetch_assoc();
 
 $stmt->close();
+
+//get the newly created Report ID
+reportID = $conn->insert_id;
+
+// Create a notification for the user
+$notificationMessage =
+    "Your Found Item report has been successfully submitted! " .
+    "You can view your report in My Reports.";
+
+// Insert the notification into the database
+if (!createNotification(
+    $conn,
+    $userID,
+    $reportID,
+    $notificationMessage
+)) {
+    throw new Exception("Unable to create notification.");
+}
 
 if ($user) {
     $userEmail = $user["Email"] ?? "";
