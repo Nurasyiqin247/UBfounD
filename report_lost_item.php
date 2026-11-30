@@ -298,8 +298,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                 $notes
                             );
 
-                            $reportStmt->execute();
-                            $reportStmt->close();
 
                             $reportStmt->execute();
 
