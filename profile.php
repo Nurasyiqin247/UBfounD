@@ -110,7 +110,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
 
                 if ($stmt->execute()) {
 
-                    $message = "Profile picture updated successfully!";
+                    $message = "Your personal details has been updated sucessfully!";
                     $messageType = "success";
 
                     // Delete the previous picture

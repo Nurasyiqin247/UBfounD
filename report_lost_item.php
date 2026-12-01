@@ -305,6 +305,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                 $location,
                                 $dateLost,
                                 $notes
+                               
                             );
 
 
