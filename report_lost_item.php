@@ -266,7 +266,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             // Otherwise, omit it and rely on the database default.
                             $timeColumn = $conn->query(
                                 "SHOW COLUMNS FROM `item_report`
-                                LIKE 'TimeOccured'"
+                                LIKE 'TimeOccurred'"
                             )->fetch_assoc();
 
                             if ($timeColumn && $timeColumn["Null"] === "YES") {
@@ -275,7 +275,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                         (UserID, ItemProfileID, ReportType,
                                         DateReported, Location, DateOccurred,
                                         TimeOccurred, Status, Comments)
-                                    VALUES (?, ?, 'Lost', CURDATE(),
+                                    VALUES (?, ?, 'LOST', CURDATE(),
                                             ?, ?, NULL, 'Open', ?)"
                                 );
                             } else {
@@ -284,7 +284,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                         (UserID, ItemProfileID, ReportType,
                                         DateReported, Location, DateOccurred,
                                         TimeOccurred, Status, Comments)
-                                    VALUES (?, ?, 'Lost', CURDATE(),
+                                    VALUES (?, ?, 'LOST', CURDATE(),
                                             ?, ?, NULL, 'Open', ?)"
                                 );
                             }
