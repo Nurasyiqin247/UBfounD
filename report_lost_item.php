@@ -15,6 +15,9 @@ $conn = new mysqli(
 // Use UTF-8 for text stored in the database.
 $conn->set_charset("utf8mb4");
 
+// Retrieve the logged-in user's profile picture
+require_once __DIR__ . "/get-profile-picture.php";
+
 // Load the notification helper function.
 require_once __DIR__ . "/create-notification.php";
 
