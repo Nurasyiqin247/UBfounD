@@ -12,14 +12,20 @@ $conn = new mysqli(
     4406
 );
 
-// Use UTF-8 for text stored in the database.
-$conn->set_charset("utf8mb4");
-
 // Retrieve the logged-in user's profile picture
 require_once __DIR__ . "/get-profile-picture.php";
 
-// Load the notification helper function.
-require_once __DIR__ . "/create-notification.php";
+// Set the character set to UTF-8
+function e($value){
+    return htmlspecialchars((string) ($value ??''),
+    ENT_QUOTES, 
+    'UTF-8'
+    );
+}
+
+// Use UTF-8 for text stored in the database.
+$conn->set_charset("utf8mb4");
+
 
 // Get the ID of the user who logged in.
 // IMPORTANT: This session key must match your login PHP code.
