@@ -34,6 +34,9 @@ if ($conn->connect_error) {
 // Retrieve the logged-in user's profile picture
 require_once __DIR__ . "/get-profile-picture.php";
 
+//Create notification when successfully submit form
+require_once __DIR__ . "/create-notification.php";
+
 // Escape output safely
 function escapeHtml($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, "UTF-8");
@@ -249,7 +252,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         $stmt->bind_param(
             "iissssss",
-            $userID,
+            $userId,
             $itemProfileID,
             $reportType,
             $location,
@@ -261,7 +264,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         $stmt->execute();
 
-        $reportID = $conn-> execute();
+        $reportID = $conn-> insert_id;
 
         $stmt->close();
 
