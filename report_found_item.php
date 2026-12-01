@@ -65,22 +65,6 @@ $user = $userResult->fetch_assoc();
 $stmt->close();
 
 //get the newly created Report ID
-reportID = $conn->insert_id;
-
-// Create a notification for the user
-$notificationMessage =
-    "Your Found Item report has been successfully submitted! " .
-    "You can view your report in My Reports.";
-
-// Insert the notification into the database
-if (!createNotification(
-    $conn,
-    $userID,
-    $reportID,
-    $notificationMessage
-)) {
-    throw new Exception("Unable to create notification.");
-}
 
 if ($user) {
     $userEmail = $user["Email"] ?? "";
@@ -98,7 +82,7 @@ if ($user) {
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Get the user's ID
-    $userID = $_SESSION["user_id"];
+    $userId = $_SESSION["user_id"];
 
     // Get the form values
     $itemName = trim($_POST["itemName"]??"");
@@ -276,6 +260,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         );
 
         $stmt->execute();
+
+        $reportID = $conn-> execute();
+
         $stmt->close();
 
         // Insert image information if an image was uploaded
@@ -296,6 +283,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $stmt->close();
 
             
+        }
+
+        $notificationMessage =
+    "Your Found Item report has been successfully submitted! " .
+    "You can view your report in My Reports.";
+
+        if (!createNotification(
+        $conn,
+        $userId,
+        $reportID,
+        $notificationMessage
+        )) {
+
+        throw new Exception("Unable to create notification.");
+
         }
 
         // Save all database changes
@@ -421,7 +423,7 @@ $conn->close();
                                    ): ?>
 
                                     <img
-                                        src="<?php echo safeOutput($navProfilePicture); ?>"
+                                        src="<?php echo e($navProfilePicture); ?>"
                                         alt="Profile Picture"
                                         class="rounded-circle"
                                         width="35"

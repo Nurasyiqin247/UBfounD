@@ -583,7 +583,7 @@ $conn->close();
 
                         <!-- Link to the user's reports page. -->
                         <li class="nav-item">
-                        <a class="nav-link" href="my_reports.php">My Reports</a>
+                        <a class="nav-link" href="my-reports.php">My Reports</a>
                         </li>
 
                         <!-- Highlight Matches because this is the current page. -->

@@ -374,7 +374,7 @@ function escapeHtml($value) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Report Lost Item - UbfounD</title>
+    <title>Report Lost Item | UbfounD</title>
 
     <!-- Bootstrap CSS keeps the page responsive. -->
     <link
@@ -453,7 +453,7 @@ function escapeHtml($value) {
                                    ): ?>
 
                                     <img
-                                        src="<?php echo safeOutput($navProfilePicture); ?>"
+                                        src="<?php echo e($navProfilePicture); ?>"
                                         alt="Profile Picture"
                                         class="rounded-circle"
                                         width="35"
@@ -750,7 +750,7 @@ function escapeHtml($value) {
                                 <div class="d-flex flex-column flex-sm-row gap-2">
 
                                     <a
-                                        href="lostitems.html"
+                                        href="lost-items.php"
                                         class="btn btn-outline-secondary px-4">
                                         Cancel
                                     </a>
