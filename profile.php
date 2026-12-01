@@ -104,8 +104,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $name,
                 $studentID, 
                 $email,
-                $phone,
-                $filePath, 
+                $phone, 
                 $userID
                 );
 
