@@ -15,6 +15,9 @@ $conn = new mysqli(
 // Retrieve the logged-in user's profile picture
 require_once __DIR__ . "/get-profile-picture.php";
 
+// Load the notification helper
+require_once __DIR__ . "/create-notification.php";
+
 // Set the character set to UTF-8
 function e($value){
     return htmlspecialchars((string) ($value ??''),
