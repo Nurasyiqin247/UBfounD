@@ -1,0 +1,124 @@
+
+/* GENERAL PAGE */
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f9;
+    color: #212529;
+}
+
+/* SIDEBAR */
+.sidebar {
+    width: 250px;
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    background-color: #17365d;
+    padding: 25px 18px;
+    color: white;
+}
+
+.sidebar h3 {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.sidebar-subtitle {
+    font-size: 11px;
+    color: #b8c9df;
+    letter-spacing: 1px;
+    margin-bottom: 35px;
+}
+
+.sidebar a {
+    display: block;
+    color: #dce6f1;
+    text-decoration: none;
+    padding: 13px 15px;
+    margin-bottom: 8px;
+    border-radius: 6px;
+    transition: 0.2s;
+}
+
+.sidebar a:hover,
+.sidebar a.active {
+    background-color: #294f7e;
+    color: white;
+}
+
+/* MAIN CONTENT */
+.main-content {
+    margin-left: 250px;
+    padding: 30px;
+}
+
+/* TOPBAR */
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: white;
+    padding: 20px 25px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.topbar h4 {
+    margin-bottom: 5px;
+    font-weight: bold;
+}
+
+.topbar p {
+    margin: 0;
+    color: #6c757d;
+}
+
+.admin-label {
+    background-color: #e8eef6;
+    color: #17365d;
+    padding: 8px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+/* STATISTICS CARDS */
+.stat-card {
+    background-color: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    border-left: 5px solid #17365d;
+}
+
+.stat-card h6 {
+    color: #6c757d;
+    font-size: 14px;
+}
+
+.stat-card h2 {
+    color: #17365d;
+    font-weight: bold;
+    margin-top: 12px;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+    .sidebar {
+        width: 100%;
+        height: auto;
+        position: relative;
+    }
+
+    .main-content {
+        margin-left: 0;
+        padding: 15px;
+    }
+
+    .topbar {
+        align-items: flex-start;
+        gap: 12px;
+        flex-direction: column;
+    }
+}

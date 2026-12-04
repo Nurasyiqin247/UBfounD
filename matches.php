@@ -302,6 +302,7 @@ while ($row = $lostResult->fetch_assoc()) {
 $foundSQL = "
     SELECT
         r.ReportID,
+        r.userID AS FinderUserID,
         r.DateOccurred,
         r.Location,
         p.ItemName,
@@ -402,6 +403,7 @@ foreach ($foundReports as $found) {
         // Store the found report and its highest matching score.
         $matches[] = [
             "ReportID" => $found["ReportID"],
+            "FinderUserID" => $found["FinderUserID"],
             "ItemName" => $found["ItemName"],
             "CategoryName" => $found["CategoryName"],
             "LostItemName" => $bestLostReport["ItemName"],
@@ -807,8 +809,7 @@ $conn->close();
 
                                     <!-- Contact Finder will be connected later. -->
                                     <a
-                                        href="#"
-                                        onclick="return false;"
+                                        href="view-finder.php?id=<?php echo (int)$match['ReportID']; ?>"
                                         class="btn btn-outline-primary"
                                     >
                                         Contact Finder
