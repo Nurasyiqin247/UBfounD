@@ -1,4 +1,5 @@
 <?php
+session_start();
 // Connect to the UbdFind database.
 // Keep your existing local database password here.
 $conn = new mysqli(
@@ -333,6 +334,21 @@ $conn->close();
                         <p class="text-muted small mb-0">
                             Report ID: <?= e($item['ReportID']) ?>
                         </p>
+
+                        <?php if (
+                            strtoupper($item['ReportType']) === 'FOUND' &&
+                            isset($_SESSION['user_id']) &&
+                            strtolower(trim($item['Status'])) === 'found item is available to claim'
+                            ): ?>
+
+                            <hr>
+
+                            <a href="submit-claim.php?id=<?= (int)$item['ReportID'] ?>"
+                            class="btn btn-primary w-100">
+                                Claim This Item
+                            </a>
+
+                        <?php endif; ?>
 
                     </div>
 
