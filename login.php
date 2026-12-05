@@ -114,7 +114,13 @@ if ($user && isset($user["Password"])
     $_SESSION["user_email"] = $user[$emailColumn] ?? "";
     $_SESSION["user_role"] = $user["Role"] ?? "Student";
 
-    header("Location: index.php");
+    // Redirect users based on their role
+    if ($_SESSION["user_role"] === "Administrator") {
+        header("Location: security/dashboard.php");
+    } else {
+        header("Location: index.php");
+    }
+
     exit;
 }
 
