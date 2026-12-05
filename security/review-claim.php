@@ -1,0 +1,728 @@
+
+<?php
+session_start();
+
+// ==========================================
+// 1. CHECK ADMINISTRATOR ACCESS
+// ==========================================
+
+if (!isset($_SESSION["user_id"])) {
+    header("Location: ../login.html");
+    exit();
+}
+
+if (
+    !isset($_SESSION["user_role"]) ||
+    $_SESSION["user_role"] !== "Administrator"
+) {
+    header("Location: ../index.php");
+    exit();
+}
+
+// ==========================================
+// 2. DATABASE CONNECTION
+// ==========================================
+
+$conn = new mysqli(
+    "localhost",
+    "root",
+    "1234",
+    "lostandfound",
+    4406
+);
+
+if ($conn->connect_error) {
+    die("Database connection failed.");
+}
+
+$conn->set_charset("utf8mb4");
+
+$adminName = $_SESSION["user_name"] ?? "Administrator";
+
+// Helper function for safe HTML output
+function e($value) {
+    return htmlspecialchars(
+        (string)($value ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
+
+// ==========================================
+// 3. GET CLAIM ID
+// ==========================================
+
+$claimID = filter_input(
+    INPUT_GET,
+    "claim_id",
+    FILTER_VALIDATE_INT
+);
+
+if (!$claimID || $claimID <= 0) {
+    die("Invalid claim ID.");
+}
+
+
+// ==========================================
+// 4. PROCESS ADMINISTRATOR DECISION
+// ==========================================
+
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
+
+$decisionMessage = "";
+
+if ($_SERVER["REQUEST_METHOD"] === "POST" &&
+    isset($_POST["submit_decision"])) {
+
+    // Check CSRF token
+    if (
+        !isset($_POST["csrf_token"]) ||
+        !hash_equals($_SESSION["csrf_token"], $_POST["csrf_token"])
+    ) {
+        die("Invalid request. Please refresh the page and try again.");
+    }
+
+    $decision = $_POST["decision"] ?? "";
+    $comments = trim($_POST["verification_comments"] ?? "");
+
+    if (!in_array($decision, ["Approved", "Declined"], true)) {
+        $decisionMessage = "Please select a valid decision.";
+    } elseif ($comments === "") {
+        $decisionMessage = "Please provide verification comments.";
+    } else {
+
+        try {
+            $conn->begin_transaction();
+
+            // Lock the claim while it is being reviewed
+            $check = $conn->prepare(
+                "SELECT UserID, ReportID, Status
+                 FROM claim
+                 WHERE ClaimID = ?
+                 FOR UPDATE"
+            );
+
+            $check->bind_param("i", $claimID);
+            $check->execute();
+
+            $claimRecord = $check->get_result()->fetch_assoc();
+            $check->close();
+
+            if (!$claimRecord) {
+                throw new Exception("Claim record not found.");
+            }
+
+            $currentStatus = $claimRecord["Status"];
+
+            if (!in_array($currentStatus, ["In process", "Pending"], true)) {
+                throw new Exception(
+                    "This claim has already been reviewed or is no longer awaiting review."
+                );
+            }
+
+            // Update claim status
+            $update = $conn->prepare(
+                "UPDATE claim
+                 SET Status = ?
+                 WHERE ClaimID = ?"
+            );
+
+            $update->bind_param("si", $decision, $claimID);
+            $update->execute();
+            $update->close();
+
+            // Save verification record
+            $verification = $conn->prepare(
+                "INSERT INTO verification
+                 (ClaimID, Result, Comments, VerificationDate)
+                 VALUES (?, ?, ?, NOW())"
+            );
+
+            $verification->bind_param(
+                "iss",
+                $claimID,
+                $decision,
+                $comments
+            );
+
+            $verification->execute();
+            $verification->close();
+
+            // Notify the claimant
+            $claimantID = (int)$claimRecord["UserID"];
+            $reportID = (int)$claimRecord["ReportID"];
+
+            $notificationMessage =
+                "Your claim #" . $claimID . " has been " .
+                strtolower($decision) . ". Administrator comments: " .
+                $comments;
+
+            $notification = $conn->prepare(
+                "INSERT INTO notification
+                 (UserID, ReportID, NotificationMessage, IsRead,DateCreated)
+                 VALUES (?, ?, ?, 0, NOW())"
+            );
+
+            $notification->bind_param(
+                "iis",
+                $claimantID,
+                $reportID,
+                $notificationMessage
+            );
+
+            $notification->execute();
+            $notification->close();
+
+            // Save all changes together
+            $conn->commit();
+
+            header(
+                "Location: review-claim.php?claim_id=" .
+                $claimID . "&decision=success"
+            );
+            exit();
+
+        } catch (Exception $e) {
+
+            $conn->rollback();
+
+            $decisionMessage = $e->getMessage();
+        }
+    }
+}
+
+
+// ==========================================
+// 5. RETRIEVE CLAIM DETAILS
+// ==========================================
+
+$sql = "
+    SELECT
+        c.ClaimID,
+        c.ClaimDate,
+        c.Description AS ClaimDescription,
+        c.Status,
+
+        u.UserID,
+        u.Name AS ClaimantName,
+        u.Email AS ClaimantEmail,
+        u.StudentID,
+
+        r.ReportID,
+        r.Location,
+        r.DateOccurred,
+        r.Comments AS ReportComments,
+
+        p.ItemName,
+        p.Colour,
+        p.Brand,
+        p.Size,
+        p.OtherComments,
+
+        (
+            SELECT i.ImageLink
+            FROM item_image i
+            WHERE i.ItemProfileID = p.ItemProfileID
+            ORDER BY i.DateUpload DESC
+            LIMIT 1
+        ) AS ItemImage
+
+    FROM claim c
+
+    INNER JOIN user u
+        ON c.UserID = u.UserID
+
+    INNER JOIN item_report r
+        ON c.ReportID = r.ReportID
+
+    INNER JOIN item_profile p
+        ON r.ItemProfileID = p.ItemProfileID
+
+    WHERE c.ClaimID = ?
+
+    LIMIT 1
+";
+
+$stmt = $conn->prepare($sql);
+
+if (!$stmt) {
+    die("Unable to prepare claim details query.");
+}
+
+$stmt->bind_param("i", $claimID);
+$stmt->execute();
+
+$result = $stmt->get_result();
+$claim = $result->fetch_assoc();
+
+$stmt->close();
+$conn->close();
+
+// Check whether claim exists
+if (!$claim) {
+    die("Claim record not found.");
+}
+
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Review Claim | UBFounD</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="security.css">
+
+</head>
+
+<body>
+
+<!-- ======================================
+     SIDEBAR
+====================================== -->
+
+<div class="sidebar">
+
+    <h3>UBFounD</h3>
+
+    <p class="sidebar-subtitle">ADMINISTRATION</p>
+
+    <a href="dashboard.php">
+        Dashboard
+    </a>
+
+    <a href="manage-users.php">
+        Manage Users
+    </a>
+
+    <a href="manage-claims.php" class="active">
+        Manage Claims
+    </a>
+
+    <a href="verify-claim.php">
+        Verify Claims
+    </a>
+
+    <a href="manage-reports.php">
+        Manage Reports
+    </a>
+
+    <hr>
+
+    <a href="logout.php">
+        Logout
+    </a>
+
+</div>
+
+
+<!-- ======================================
+     MAIN CONTENT
+====================================== -->
+
+<div class="main-content">
+
+    <div class="topbar">
+
+        <div>
+
+            <h4>Review Claim</h4>
+
+            <p>
+                Welcome,
+                <?php echo e($adminName); ?>!
+            </p>
+
+        </div>
+
+        <span class="admin-label">
+            Administrator
+        </span>
+
+    </div>
+
+
+    <div class="container-fluid mt-4">
+
+        <!-- BACK BUTTON -->
+
+        <a href="manage-claims.php"
+           class="btn btn-secondary mb-3">
+
+            Back to Manage Claims
+
+        </a>
+
+
+        <!-- CLAIM INFORMATION -->
+
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h5 class="mb-3">
+                    Claim Information
+                </h5>
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+
+                        <strong>Claim ID:</strong>
+
+                        <p><?php echo e($claim["ClaimID"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Claim Date:</strong>
+
+                        <p><?php echo e($claim["ClaimDate"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Current Status:</strong>
+
+                        <p>
+                            <span class="badge bg-warning text-dark">
+                                <?php echo e($claim["Status"]); ?>
+                            </span>
+                        </p>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <strong>Claimant's Description:</strong>
+
+                        <p>
+                            <?php
+                            echo nl2br(e($claim["ClaimDescription"]));
+                            ?>
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- CLAIMANT INFORMATION -->
+
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h5 class="mb-3">
+                    Claimant Information
+                </h5>
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+
+                        <strong>Name:</strong>
+
+                        <p><?php echo e($claim["ClaimantName"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Student ID:</strong>
+
+                        <p><?php echo e($claim["StudentID"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Email:</strong>
+
+                        <p><?php echo e($claim["ClaimantEmail"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>User ID:</strong>
+
+                        <p><?php echo e($claim["UserID"]); ?></p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- FOUND ITEM INFORMATION -->
+
+        <div class="card shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h5 class="mb-3">
+                    Found Item Information
+                </h5>
+
+                <?php if (!empty($claim["ItemImage"])): ?>
+
+                    <div class="mb-3">
+
+                     <a
+                      href="../<?php echo e($claim["ItemImage"]); ?>"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Click to view original image"
+                       >
+
+                        <img
+                            src="../<?php echo e($claim["ItemImage"]); ?>"
+                            alt="Found item photograph"
+                            class="img-fluid rounded"
+                            style="max-width: 350px; 
+                            max-height: 300px; 
+                            object-fit: contain;
+                            cursor: zoom-in;
+                            boder: 1px solid #ddd;"
+                        >
+
+                    </a>
+
+                        <p class="text-muted mt-2">
+                         <small>
+                            <i class="bi bi-zoom-in"></i>
+                            Click the image to view its original resolution.
+                            </small>
+                            </p>
+                        </div>
+
+                <?php else: ?>
+
+                    <p class="text-muted">
+                        No photograph available for this item.
+                    </p>
+
+                <?php endif; ?>
+
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+
+                        <strong>Item Name:</strong>
+
+                        <p><?php echo e($claim["ItemName"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Colour:</strong>
+
+                        <p><?php echo e($claim["Colour"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Brand:</strong>
+
+                        <p><?php echo e($claim["Brand"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Size:</strong>
+
+                        <p><?php echo e($claim["Size"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Found Location:</strong>
+
+                        <p><?php echo e($claim["Location"]); ?></p>
+
+                    </div>
+
+                    <div class="col-md-6">
+
+                        <strong>Date Occurred:</strong>
+
+                        <p><?php echo e($claim["DateOccurred"]); ?></p>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <strong>Additional Item Information:</strong>
+
+                        <p>
+                            <?php
+                            echo nl2br(e($claim["OtherComments"]));
+                            ?>
+                        </p>
+
+                    </div>
+
+                    <div class="col-12">
+
+                        <strong>Found Report Comments:</strong>
+
+                        <p>
+                            <?php
+                            echo nl2br(e($claim["ReportComments"]));
+                            ?>
+                        </p>
+
+                    </div>
+                    
+
+                </div>
+
+
+            </div>
+
+        </div>
+
+<!-- ======================================
+     ADMINISTRATOR CLAIM DECISION
+====================================== -->
+
+<div class="card shadow-sm mb-4">
+
+    <div class="card-body">
+
+        <h5 class="mb-3">Administrator Verification</h5>
+
+        <?php if (isset($_GET["decision"]) &&
+                  $_GET["decision"] === "success"): ?>
+
+            <div class="alert alert-success">
+                Claim decision successfully recorded!
+                The claimant has been notified.
+            </div>
+
+        <?php endif; ?>
+
+        <?php if (!empty($decisionMessage)): ?>
+
+            <div class="alert alert-danger">
+                <?php echo e($decisionMessage); ?>
+            </div>
+
+        <?php endif; ?>
+
+        <?php if (in_array(
+            $claim["Status"],
+            ["In process", "Pending"],
+            true
+        )): ?>
+
+            <form method="POST">
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?php echo e($_SESSION["csrf_token"]); ?>"
+                >
+
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Verification Comments
+                    </label>
+
+                    <textarea
+                        name="verification_comments"
+                        class="form-control"
+                        rows="4"
+                        placeholder="Explain why this claim is approved or declined..."
+                        required
+                    ></textarea>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Administrator Decision
+                    </label>
+
+                    <select
+                        name="decision"
+                        class="form-select"
+                        required
+                    >
+
+                        <option value="">
+                            Select a decision
+                        </option>
+
+                        <option value="Approved">
+                            Approve Claim
+                        </option>
+
+                        <option value="Declined">
+                            Decline Claim
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <button
+                    type="submit"
+                    name="submit_decision"
+                    class="btn btn-primary"
+                    onclick="return confirm('Are you sure you want to submit this claim decision?');"
+                >
+                    Submit Decision
+                </button>
+
+            </form>
+
+        <?php else: ?>
+
+            <div class="alert alert-info">
+                This claim has already been reviewed.
+                Current status:
+                <strong><?php echo e($claim["Status"]); ?></strong>
+            </div>
+
+        <?php endif; ?>
+
+    </div>
+
+</div>
+
+
+    </div>
+
+</div>
+
+</body>
+</html>
