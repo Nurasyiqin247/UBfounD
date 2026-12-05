@@ -294,7 +294,7 @@ if (!$claim) {
 
 <div class="sidebar">
 
-    <h3>UBFounD</h3>
+     <a class="navbar-brand fw-bold" href="dashboard.php">
 
     <p class="sidebar-subtitle">ADMINISTRATION</p>
 
