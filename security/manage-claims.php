@@ -85,7 +85,7 @@ if (!$result) {
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Manage Claims | UBFounD</title>
+    <title>Manage Claims | UBfounD</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
           rel="stylesheet">
@@ -190,6 +190,7 @@ if (!$result) {
                                 <th>Claim Date</th>
                                 <th>Description</th>
                                 <th>Status</th>
+                                <th>Action</th>
                             </tr>
 
                         </thead>
@@ -227,11 +228,11 @@ if (!$result) {
                                         <?php
                                         $status = $claim["Status"];
 
-                                        if ($status === "Pending") {
+                                        if ($status === "In Process" || $status === "Pending") {
                                             $badgeClass = "bg-warning text-dark";
                                         } elseif ($status === "Approved") {
                                             $badgeClass = "bg-success";
-                                        } elseif ($status === "Rejected") {
+                                        } elseif ($status === "Rejected" || $status === "Rejected") {
                                             $badgeClass = "bg-danger";
                                         } else {
                                             $badgeClass = "bg-secondary";
@@ -240,7 +241,13 @@ if (!$result) {
 
                                         <span class="badge <?php echo $badgeClass; ?>">
                                             <?php echo htmlspecialchars($status); ?>
-                                        </span>
+                                                     </span>
+                                                    <td>
+                                                 <a href="review-claim.php?claim_id=<?php echo (int)$claim["ClaimID"]; ?>"
+                                                class="btn btn-primary btn-sm">
+                                                    View Details
+                                            </a>
+                                        </td>   
 
                                     </td>
 
@@ -252,7 +259,7 @@ if (!$result) {
 
                             <tr>
 
-                                <td colspan="6" class="text-center text-muted">
+                                <td colspan="7" class="text-center text-muted">
 
                                     No claims have been submitted yet.
 
