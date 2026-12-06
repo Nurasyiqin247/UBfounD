@@ -36,6 +36,12 @@ function e($value) {
 // Get the logged-in user's ID
 $userID = $_SESSION['user_id'];
 
+// Generate a security token for report deletion
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
+
+$csrfToken = $_SESSION["csrf_token"];
 // 7. Retrieve all Lost and Found reports
 $sql = "
     SELECT
@@ -65,6 +71,7 @@ $sql = "
         ON p.CategoryID = c.CategoryID
 
     WHERE r.UserID= ?
+    AND r.IsDeleted = 0
 
     ORDER BY r.DateOccurred DESC
 ";
@@ -240,16 +247,27 @@ $conn->close();
     </div>
 
     <!-- Number of reports -->
-    <p class="mb-4">
-        Total Reports:
-        <strong><?php echo count($reports); ?></strong>
-    </p>
+               <?php if (isset($_GET["deleted"]) && $_GET["deleted"] == "1"): ?>
 
-    <?php if (empty($reports)): ?>
+                <div class="alert alert-success alert-dismissible fade show">
+                    Report deleted successfully.
 
-        <div class="alert alert-info">
-            You have not submitted any Lost or Found reports yet.
-        </div>
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="alert"></button>
+                </div>
+
+                <?php endif; ?>
+                
+            <p class="mb-4">
+                Total Reports:
+                <strong><?php echo count($reports); ?></strong>
+            </p>
+
+            <?php if (empty($reports)): ?>
+
+                <div class="alert alert-info">
+                    You have not submitted any Lost or Found reports yet.
+                </div>
 
     <?php else: ?>
 
@@ -341,6 +359,21 @@ $conn->close();
                             >
                                 View Details
                             </a>
+                            <!-- Delete report -->
+                                    <form action="delete-report.php" method="POST"
+                                    onsubmit="return confirm('Are you sure you want to delete this report? This action cannot be undone.');">
+
+                                    <input type="hidden" name="report_id"
+                                    value="<?php echo (int)$report["ReportID"]; ?>">
+
+                                    <input type="hidden" name="csrf_token"
+                                    value="<?php echo e($csrfToken); ?>">
+
+                                    <button type="submit" class="btn btn-outline-danger w-100">
+                                    Delete Report
+                                </button>
+
+                            </form>
 
                         </div>
 

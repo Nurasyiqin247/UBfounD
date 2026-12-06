@@ -93,14 +93,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
     } else {
 
         try {
-            $conn->begin_transaction();
+              $conn->begin_transaction();
 
-            // Lock the claim while it is being reviewed
+            // 1. Lock the claim while it is being reviewed
             $check = $conn->prepare(
                 "SELECT UserID, ReportID, Status
-                 FROM claim
-                 WHERE ClaimID = ?
-                 FOR UPDATE"
+                FROM claim
+                WHERE ClaimID = ?
+                FOR UPDATE"
             );
 
             $check->bind_param("i", $claimID);
@@ -121,22 +121,66 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 );
             }
 
-            // Update claim status
+            // Get claimant and found report information
+            $claimantID = (int)$claimRecord["UserID"];
+            $reportID = (int)$claimRecord["ReportID"];
+
+            // 2. If approving, check whether the item is still available
+            if ($decision === "Approved") {
+
+                // Lock the found item report to prevent another
+                // administrator from approving a competing claim
+                $reportCheck = $conn->prepare(
+                    "SELECT Status
+                    FROM item_report
+                    WHERE ReportID = ?
+                    FOR UPDATE"
+                );
+
+                $reportCheck->bind_param("i", $reportID);
+                $reportCheck->execute();
+
+                $reportRecord = $reportCheck->get_result()->fetch_assoc();
+                $reportCheck->close();
+
+                if (!$reportRecord) {
+                    throw new Exception("Found item report not found.");
+                }
+
+                if ($reportRecord["Status"] !== "Found item is available to claim") {
+                    throw new Exception(
+                        "This item is no longer available. It may already have been claimed."
+                    );
+                }
+
+                // Update the found item's status
+                $updateReport = $conn->prepare(
+                    "UPDATE item_report
+                    SET Status = 'Claimed'
+                    WHERE ReportID = ?"
+                );
+
+                $updateReport->bind_param("i", $reportID);
+                $updateReport->execute();
+                $updateReport->close();
+            }
+
+            // 3. Update claim status
             $update = $conn->prepare(
                 "UPDATE claim
-                 SET Status = ?
-                 WHERE ClaimID = ?"
+                SET Status = ?
+                WHERE ClaimID = ?"
             );
 
             $update->bind_param("si", $decision, $claimID);
             $update->execute();
             $update->close();
 
-            // Save verification record
+            // 4. Save administrator verification record
             $verification = $conn->prepare(
                 "INSERT INTO verification
-                 (ClaimID, Result, Comments, VerificationDate)
-                 VALUES (?, ?, ?, NOW())"
+                (ClaimID, Result, Comments, VerificationDate)
+                VALUES (?, ?, ?, NOW())"
             );
 
             $verification->bind_param(
@@ -149,19 +193,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
             $verification->execute();
             $verification->close();
 
-            // Notify the claimant
-            $claimantID = (int)$claimRecord["UserID"];
-            $reportID = (int)$claimRecord["ReportID"];
-
+            // 5. Notify the claimant
             $notificationMessage =
                 "Your claim #" . $claimID . " has been " .
                 strtolower($decision) . ". Administrator comments: " .
                 $comments;
 
+            if ($decision === "Approved") {
+                $notificationMessage .=
+                    " The found item's status has been updated to Claimed.";
+            }
+
             $notification = $conn->prepare(
                 "INSERT INTO notification
-                 (UserID, ReportID, NotificationMessage, IsRead,DateCreated)
-                 VALUES (?, ?, ?, 0, NOW())"
+                (UserID, ReportID, NotificationMessage, IsRead, DateCreated)
+                VALUES (?, ?, ?, 0, NOW())"
             );
 
             $notification->bind_param(
@@ -174,7 +220,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
             $notification->execute();
             $notification->close();
 
-            // Save all changes together
+            // 6. Save all changes together
             $conn->commit();
 
             header(
@@ -182,7 +228,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $claimID . "&decision=success"
             );
             exit();
-
+            
         } catch (Exception $e) {
 
             $conn->rollback();
@@ -276,7 +322,7 @@ if (!$claim) {
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Review Claim | UBFounD</title>
+    <title>Review Claim | UBfounD</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
           rel="stylesheet">
