@@ -238,6 +238,166 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
     }
 }
 
+// ==========================================
+// 4B. PROCESS MARK AS RETURNED
+// ==========================================
+
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST" &&
+    isset($_POST["submit_return"])
+) {
+
+    // Check CSRF token
+    if (
+        !isset($_POST["csrf_token"]) ||
+        !hash_equals($_SESSION["csrf_token"], $_POST["csrf_token"])
+    ) {
+        $decisionMessage = "Invalid request. Please refresh the page and try again.";
+
+    } else {
+
+        try {
+            $conn->begin_transaction();
+
+            // Get the Administrator's UserID
+            $adminID = (int)$_SESSION["user_id"];
+
+            // 1. Lock the claim record
+            $check = $conn->prepare(
+                "SELECT UserID, ReportID, Status
+                 FROM claim
+                 WHERE ClaimID = ?
+                 FOR UPDATE"
+            );
+
+            $check->bind_param("i", $claimID);
+            $check->execute();
+
+            $claimRecord = $check->get_result()->fetch_assoc();
+            $check->close();
+
+            if (!$claimRecord) {
+                throw new Exception("Claim record not found.");
+            }
+
+            // Only an approved claim can be marked as returned
+            if ($claimRecord["Status"] !== "Approved") {
+                throw new Exception(
+                    "Only approved claims can be marked as returned."
+                );
+            }
+
+            $claimantID = (int)$claimRecord["UserID"];
+            $reportID = (int)$claimRecord["ReportID"];
+
+            // 2. Lock the associated found item report
+            $reportCheck = $conn->prepare(
+                "SELECT Status
+                 FROM item_report
+                 WHERE ReportID = ?
+                 FOR UPDATE"
+            );
+
+            $reportCheck->bind_param("i", $reportID);
+            $reportCheck->execute();
+
+            $reportRecord = $reportCheck->get_result()->fetch_assoc();
+            $reportCheck->close();
+
+            if (!$reportRecord) {
+                throw new Exception("Found item report not found.");
+            }
+
+            // The report must currently be Claimed
+            if ($reportRecord["Status"] !== "Claimed") {
+                throw new Exception(
+                    "This item is not currently marked as Claimed. Please check its report status."
+                );
+            }
+
+            // 3. Update the claim record
+            $updateClaim = $conn->prepare(
+                "UPDATE claim
+                 SET Status = 'Returned',
+                     ReturnedDate = NOW(),
+                     ReturnedBy = ?
+                 WHERE ClaimID = ?
+                 AND Status = 'Approved'"
+            );
+
+            $updateClaim->bind_param("ii", $adminID, $claimID);
+            $updateClaim->execute();
+
+            if ($updateClaim->affected_rows !== 1) {
+                $updateClaim->close();
+
+                throw new Exception(
+                    "Unable to update the claim. Please try again."
+                );
+            }
+
+            $updateClaim->close();
+
+            // 4. Update the found item report
+            $updateReport = $conn->prepare(
+                "UPDATE item_report
+                 SET Status = 'Returned'
+                 WHERE ReportID = ?
+                 AND Status = 'Claimed'"
+            );
+
+            $updateReport->bind_param("i", $reportID);
+            $updateReport->execute();
+
+            if ($updateReport->affected_rows !== 1) {
+                $updateReport->close();
+
+                throw new Exception(
+                    "Unable to update the found item report."
+                );
+            }
+
+            $updateReport->close();
+
+            // 5. Notify the claimant
+            $notificationMessage =
+                "Your claim #" . $claimID .
+                " has been marked as Returned. " .
+                "The found item has been handed back successfully.";
+
+            $notification = $conn->prepare(
+                "INSERT INTO notification
+                 (UserID, ReportID, NotificationMessage, IsRead, DateCreated)
+                 VALUES (?, ?, ?, 0, NOW())"
+            );
+
+            $notification->bind_param(
+                "iis",
+                $claimantID,
+                $reportID,
+                $notificationMessage
+            );
+
+            $notification->execute();
+            $notification->close();
+
+            // 6. Save all changes
+            $conn->commit();
+
+            header(
+                "Location: review-claim.php?claim_id=" .
+                $claimID . "&returned=success"
+            );
+            exit();
+
+        } catch (Exception $e) {
+
+            $conn->rollback();
+
+            $decisionMessage = $e->getMessage();
+        }
+    }
+}
 
 // ==========================================
 // 5. RETRIEVE CLAIM DETAILS
@@ -249,6 +409,8 @@ $sql = "
         c.ClaimDate,
         c.Description AS ClaimDescription,
         c.Status,
+        c.ReturnedDate,
+        c.ReturnedBy,
 
         u.UserID,
         u.Name AS ClaimantName,
@@ -459,6 +621,12 @@ if (!$claim) {
                                     Approved
                                 </span>
 
+                            <?php elseif ($claim["Status"] === "Returned"): ?>
+
+                                <span class="badge bg-success">
+                                    Returned
+                                </span>    
+
                             <?php elseif (
                                 $claim["Status"] === "Declined" ||
                                 $claim["Status"] === "Rejected"
@@ -474,7 +642,27 @@ if (!$claim) {
                                     <?php echo e($claim["Status"]); ?>
                                 </span>
 
+                           
                             <?php endif; ?>
+
+                        </p>
+
+                    </div>
+
+                    <?php if ($claim["Status"] === "Returned"): ?>
+
+                        <div class="col-md-6">
+                            <strong>Returned Date:</strong>
+                            <p><?php echo e($claim["ReturnedDate"]); ?></p>
+                        </div>
+
+                        <div class="col-md-6">
+                            <strong>Returned By (Administrator ID):</strong>
+                            <p><?php echo e($claim["ReturnedBy"]); ?></p>
+                        </div>
+
+                    <?php endif; ?>
+
 
                         </p>   
                     </div>
@@ -682,18 +870,20 @@ if (!$claim) {
 
         </div>
 
-<!-- ======================================
-     ADMINISTRATOR CLAIM DECISION
-====================================== -->
+        <!-- ======================================
+            ADMINISTRATOR VERIFICATION
+        ====================================== -->
 
-<div class="card shadow-sm mb-4">
+        <div class="card shadow-sm mb-4">
 
-    <div class="card-body">
+        <div class="card-body">
 
         <h5 class="mb-3">Administrator Verification</h5>
 
-        <?php if (isset($_GET["decision"]) &&
-                  $_GET["decision"] === "success"): ?>
+        <?php if (
+            isset($_GET["decision"]) &&
+            $_GET["decision"] === "success"
+        ): ?>
 
             <div class="alert alert-success">
                 Claim decision successfully recorded!
@@ -701,6 +891,21 @@ if (!$claim) {
             </div>
 
         <?php endif; ?>
+
+
+        <?php if (
+            isset($_GET["returned"]) &&
+            $_GET["returned"] === "success"
+        ): ?>
+
+            <div class="alert alert-success">
+                Item successfully marked as Returned!
+                The found item report has been updated
+                and the claimant has been notified.
+            </div>
+
+        <?php endif; ?>
+
 
         <?php if (!empty($decisionMessage)): ?>
 
@@ -781,22 +986,72 @@ if (!$claim) {
 
         <?php else: ?>
 
-            <div class="alert alert-info">
-                This claim has already been reviewed.
-                Current status:
-                <strong><?php echo e($claim["Status"]); ?></strong>
+             <?php if ($claim["Status"] === "Approved"): ?>
+
+        <div class="alert alert-success">
+            This claim has been approved.
+            The item is waiting to be physically handed back.
+        </div>
+
+        <form method="POST">
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?php echo e($_SESSION["csrf_token"]); ?>"
+            >
+
+            <button
+                type="submit"
+                name="submit_return"
+                class="btn btn-success"
+                onclick="return confirm('Have you physically handed the item back to the claimant? Confirm only after the handover is complete.');"
+            >
+                Mark as Returned
+            </button>
+
+        </form>
+         <!-- ======================================
+            ADMINISTRATOR CLAIM DECISION
+         ====================================== -->
+
+            <?php elseif ($claim["Status"] === "Returned"): ?>
+                      
+
+                    <div class="alert alert-success">
+                        <strong>Item Returned Successfully!</strong><br>
+                        This item has already been handed back to the claimant.
+                    </div>
+
+                        <?php elseif (
+                            $claim["Status"] === "Declined" ||
+                            $claim["Status"] === "Rejected"
+                        ): ?>
+
+                        <div class="alert alert-danger">
+                            This claim was declined. The item cannot be marked as returned through this claim.
+                        </div>
+
+                        <?php else: ?>
+
+                            <div class="alert alert-info">
+                                This claim has already been reviewed.
+                                Current status:
+                                <strong><?php echo e($claim["Status"]); ?></strong>
+                            </div>
+
+                    <?php endif; ?>
+
+
+                    <?php endif; ?>
+
+                     </div>
+
+                </div>
+
             </div>
 
-        <?php endif; ?>
+        </div>
 
-    </div>
-
-</div>
-
-
-    </div>
-
-</div>
-
-</body>
+    </body>
 </html>
