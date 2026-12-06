@@ -1,6 +1,17 @@
-
 <?php
 session_start();
+
+// ==========================================
+// HELPER FUNCTION
+// ==========================================
+
+function e($value) {
+    return htmlspecialchars(
+        (string)($value ?? ""),
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
 
 // ==========================================
 // 1. CHECK ADMINISTRATOR ACCESS
@@ -200,58 +211,80 @@ if (!$result) {
                         <?php if ($result->num_rows > 0): ?>
 
                             <?php while ($claim = $result->fetch_assoc()): ?>
+                             
+                                    <tr>
 
-                                <tr>
+                                        <!-- CLAIM ID -->
+                                        <td>
+                                            <?php echo (int)$claim["ClaimID"]; ?>
+                                        </td>
 
-                                    <td>
-                                        <?php echo (int)$claim["ClaimID"]; ?>
-                                    </td>
+                                        <!-- CLAIMANT -->
+                                        <td>
+                                            <?php echo e($claim["ClaimantName"]); ?>
+                                        </td>
 
-                                    <td>
-                                        <?php echo htmlspecialchars($claim["ClaimantName"]); ?>
-                                    </td>
+                                        <!-- FOUND ITEM -->
+                                        <td>
+                                            <?php echo e($claim["ItemName"]); ?>
+                                        </td>
 
-                                    <td>
-                                        <?php echo htmlspecialchars($claim["ItemName"]); ?>
-                                    </td>
+                                        <!-- CLAIM DATE -->
+                                        <td>
+                                            <?php echo e($claim["ClaimDate"]); ?>
+                                        </td>
 
-                                    <td>
-                                        <?php echo htmlspecialchars($claim["ClaimDate"]); ?>
-                                    </td>
+                                        <!-- DESCRIPTION -->
+                                        <td style="min-width: 200px;">
+                                            <?php echo nl2br(e($claim["Description"])); ?>
+                                        </td>
 
-                                    <td style="min-width: 200px;">
-                                        <?php echo nl2br(htmlspecialchars($claim["Description"])); ?>
-                                    </td>
+                                        <!-- STATUS -->
+                                        <td>
 
-                                    <td>
+                                            <?php if (
+                                                $claim["Status"] === "In process" ||
+                                                $claim["Status"] === "Pending"
+                                            ): ?>
 
-                                        <?php
-                                        $status = $claim["Status"];
+                                                <span class="badge bg-warning text-dark">
+                                                    <?php echo e($claim["Status"]); ?>
+                                                </span>
 
-                                        if ($status === "In Process" || $status === "Pending") {
-                                            $badgeClass = "bg-warning text-dark";
-                                        } elseif ($status === "Approved") {
-                                            $badgeClass = "bg-success";
-                                        } elseif ($status === "Rejected" || $status === "Rejected") {
-                                            $badgeClass = "bg-danger";
-                                        } else {
-                                            $badgeClass = "bg-secondary";
-                                        }
-                                        ?>
+                                            <?php elseif ($claim["Status"] === "Approved"): ?>
 
-                                        <span class="badge <?php echo $badgeClass; ?>">
-                                            <?php echo htmlspecialchars($status); ?>
-                                                     </span>
-                                                    <td>
-                                                 <a href="review-claim.php?claim_id=<?php echo (int)$claim["ClaimID"]; ?>"
-                                                class="btn btn-primary btn-sm">
-                                                    View Details
+                                                <span class="badge bg-success">
+                                                    Approved
+                                                </span>
+
+                                            <?php elseif (
+                                                $claim["Status"] === "Declined" ||
+                                                $claim["Status"] === "Rejected"
+                                            ): ?>
+
+                                                <span class="badge bg-danger">
+                                                    <?php echo e($claim["Status"]); ?>
+                                                </span>
+
+                                            <?php else: ?>
+
+                                                <span class="badge bg-secondary">
+                                                    <?php echo e($claim["Status"]); ?>
+                                                </span>
+
+                                            <?php endif; ?>
+
+                                        </td>
+
+                                        <!-- ACTION -->
+                                        <td>
+                                            <a href="review-claim.php?claim_id=<?php echo (int)$claim["ClaimID"]; ?>">
+                                                View Details
                                             </a>
-                                        </td>   
+                                        </td>
 
-                                    </td>
+                                    </tr>
 
-                                </tr>
 
                             <?php endwhile; ?>
 

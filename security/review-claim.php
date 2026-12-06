@@ -397,11 +397,40 @@ if (!$claim) {
                         <strong>Current Status:</strong>
 
                         <p>
-                            <span class="badge bg-warning text-dark">
-                                <?php echo e($claim["Status"]); ?>
-                            </span>
-                        </p>
 
+                            <?php if (
+                                $claim["Status"] === "In process" ||
+                                $claim["Status"] === "Pending"
+                            ): ?>
+
+                                <span class="badge bg-warning text-dark">
+                                    <?php echo e($claim["Status"]); ?>
+                                </span>
+
+                            <?php elseif ($claim["Status"] === "Approved"): ?>
+
+                                <span class="badge bg-success">
+                                    Approved
+                                </span>
+
+                            <?php elseif (
+                                $claim["Status"] === "Declined" ||
+                                $claim["Status"] === "Rejected"
+                            ): ?>
+
+                                <span class="badge bg-danger">
+                                    <?php echo e($claim["Status"]); ?>
+                                </span>
+
+                            <?php else: ?>
+
+                                <span class="badge bg-secondary">
+                                    <?php echo e($claim["Status"]); ?>
+                                </span>
+
+                            <?php endif; ?>
+
+                        </p>   
                     </div>
 
                     <div class="col-12">

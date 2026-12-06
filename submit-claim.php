@@ -1,12 +1,12 @@
 
 <?php
 // ==========================================
-// START SESSION
+// 1.START SESSION
 // ==========================================
 session_start();
 
 // ==========================================
-// CHECK LOGIN
+// 2. CHECK LOGIN
 // ==========================================
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.html");
@@ -16,7 +16,7 @@ if (!isset($_SESSION["user_id"])) {
 $userID = (int) $_SESSION["user_id"];
 
 // ==========================================
-// DATABASE CONNECTION
+// 3. DATABASE CONNECTION
 // ==========================================
 $conn = new mysqli(
     "localhost",
