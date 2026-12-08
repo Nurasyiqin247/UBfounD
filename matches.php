@@ -812,7 +812,7 @@ $conn->close();
                                         href="view-finder.php?id=<?php echo (int)$match['ReportID']; ?>"
                                         class="btn btn-outline-primary"
                                     >
-                                        Contact Finder
+                                        View Finder
                                     </a>
 
                                 </div>

@@ -17,6 +17,8 @@ body {
     background-color: #17365d;
     padding: 25px 18px;
     color: white;
+    box-sizing: border-box;
+    overflow-y: auto;
 }
 
 .sidebar h3 {
@@ -121,4 +123,33 @@ body {
         gap: 12px;
         flex-direction: column;
     }
+}
+
+
+/* SIDEBAR BRAND */
+.sidebar-brand {
+    width: 100%;
+    padding: 0;
+    margin-bottom: 25px;
+    box-sizing: border-box;
+}
+
+/* ADMIN LOGO */
+.sidebar-brand .admin-logo {
+    display: block;
+    width: 180px;
+    max-width: 100%;
+    height: auto;
+    max-height: 90px;
+    object-fit: contain;
+    object-position: left center;
+    margin-bottom: 8px;
+}
+
+/* ADMINISTRATION LABEL */
+.sidebar-subtitle {
+    font-size: 11px;
+    color: #b8c9df;
+    letter-spacing: 1px;
+    margin-bottom: 0;
 }

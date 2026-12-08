@@ -113,11 +113,18 @@ if (!$result) {
 
 <div class="sidebar">
 
-    <h3>UBFounD</h3>
-
+    <div class="sidebar-brand">
+    <img
+        src="../assets/images/ubfound-logo-version3d.png"
+        alt="UBFounD Logo"
+        class="admin-logo"
+    >
     <p class="sidebar-subtitle">ADMINISTRATION</p>
 
-    <a href="dashboard.php">
+</div>
+
+     <!-- SIDEBAR NAVIGATION -->
+    <a href="dashboard.php" class="active">
         Dashboard
     </a>
 
@@ -125,7 +132,7 @@ if (!$result) {
         Manage Users
     </a>
 
-    <a href="manage-claims.php" class="active">
+    <a href="manage-claims.php">
         Manage Claims
     </a>
 
@@ -144,6 +151,7 @@ if (!$result) {
     </a>
 
 </div>
+
 
 
 <!-- ======================================

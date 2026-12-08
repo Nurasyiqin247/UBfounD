@@ -501,11 +501,18 @@ if (!$claim) {
 
 <div class="sidebar">
 
-     <a class="navbar-brand fw-bold" href="dashboard.php">
-
+    <div class="sidebar-brand">
+    <img
+        src="../assets/images/ubfound-logo-version3d.png"
+        alt="UBFounD Logo"
+        class="admin-logo"
+    >
     <p class="sidebar-subtitle">ADMINISTRATION</p>
 
-    <a href="dashboard.php">
+</div>
+
+     <!-- SIDEBAR NAVIGATION -->
+    <a href="dashboard.php" class="active">
         Dashboard
     </a>
 
@@ -513,7 +520,7 @@ if (!$claim) {
         Manage Users
     </a>
 
-    <a href="manage-claims.php" class="active">
+    <a href="manage-claims.php">
         Manage Claims
     </a>
 

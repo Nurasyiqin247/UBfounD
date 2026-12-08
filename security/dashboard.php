@@ -128,9 +128,17 @@ $conn->close();
 <!-- SIDEBAR -->
 <div class="sidebar">
 
-    <h3>UBFounD</h3>
+    <div class="sidebar-brand">
+    <img
+        src="../assets/images/ubfound-logo-version3d.png"
+        alt="UBFounD Logo"
+        class="admin-logo"
+    >
     <p class="sidebar-subtitle">ADMINISTRATION</p>
 
+</div>
+
+     <!-- SIDEBAR NAVIGATION -->
     <a href="dashboard.php" class="active">
         Dashboard
     </a>
@@ -158,6 +166,8 @@ $conn->close();
     </a>
 
 </div>
+
+
 
 <!-- MAIN CONTENT -->
 <div class="main-content">
